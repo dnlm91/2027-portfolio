@@ -132,21 +132,21 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 .wr-cover span{position:absolute;right:8px;top:-30px;background:var(--pink);color:#fff;font:600 13px/1.5 var(--pre);padding:2px 8px;border-radius:6px;white-space:nowrap}
 #wire[data-w="0"] .wr-cover{opacity:1}
 </style>
+
 <script id="snapkit">/* SnapKit: 스크롤 고정 구간 공통 동작
-   - 단계 자석: 각 단계의 스크롤 위치에 snap 지점(proximity)
-   - 최소 노출: 구간에 들어오면 첫 단계, 이후 단계마다 최소 DWELL ms 보여준 뒤 한 단계씩 진행
+   - 한 번 굴리면 한 단계: 고정 구간 안에서는 휠·키보드·터치 한 번에 정확히 한 단계씩 이동
+     (트랙패드 관성은 같은 제스처로 묶어 무시, 단계 사이 최소 간격 유지)
+   - 구간에 들어오면 들어온 방향의 첫 단계에서 멈추고, 마지막 단계 다음 입력에 구간을 벗어남
    - 진행 표시: 오른쪽 고정 표시(n / N, 점 클릭으로 이동) */
 (function(){
-  const DWELL=650;
+  const GAP=650;      // 단계 사이 최소 간격(ms)
+  const BURST=220;    // 이 시간 안에 이어지는 휠 이벤트는 같은 제스처(관성 포함)
   const rm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const items=[];
-  let lastY=scrollY,dirDown=true;
-  let hud=null,hudCur=null;
+  let hud=null,hudCur=null,lastWheel=0,lastStep=0,touchY=null,touchUsed=false;
   function css(){
     const s=document.createElement('style');
-    s.textContent=`html{scroll-snap-type:y proximity}
-.snap-pt{position:absolute;left:0;width:1px;height:1px;scroll-snap-align:start;pointer-events:none}
-#snapHud{position:fixed;right:24px;top:50%;transform:translate(12px,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 8px;border-radius:99px;background:rgba(255,255,255,.92);box-shadow:0 4px 20px rgba(42,48,60,.12);z-index:20;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+    s.textContent=`#snapHud{position:fixed;right:24px;top:50%;transform:translate(12px,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 8px;border-radius:99px;background:rgba(255,255,255,.92);box-shadow:0 4px 20px rgba(42,48,60,.12);z-index:20;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 #snapHud.show{opacity:1;transform:translate(0,-50%);pointer-events:auto}
 #snapHud .n{font:700 13px/1.2 "Pretendard Variable",Pretendard,sans-serif;color:#2a303c;text-align:center;white-space:nowrap}
 #snapHud .n small{display:block;font-weight:500;color:#a2abb9;font-size:12px}
@@ -155,10 +155,6 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 #snapHud button:focus-visible{outline:2px solid #2772e2;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#snapHud,#snapHud button{transition:none}}`;
     document.head.appendChild(s);
-  }
-  function makeHud(){
-    hud=document.createElement('nav');hud.id='snapHud';hud.setAttribute('aria-label','이 구간의 단계');
-    document.body.appendChild(hud);
   }
   function renderHud(it){
     if(!hud)return;
@@ -170,48 +166,90 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
     hud.querySelector('.n').innerHTML=`${it.cur+1}<small>/ ${it.n}</small>`;
     hud.querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('on',k===it.cur);b.setAttribute('aria-current',k===it.cur?'step':'false');});
   }
+  const to=(y,smooth)=>scrollTo({top:y,behavior:smooth&&!rm()?'smooth':'auto'});
+
   function add(track,stage,n,apply){
-    const it={track,stage,n,apply,cur:0,target:0,last:0,timer:null,active:false,pts:[]};
-    for(let k=0;k<n;k++){const d=document.createElement('div');d.className='snap-pt';d.setAttribute('aria-hidden','true');track.appendChild(d);it.pts.push(d);}
+    const it={track,stage,n,apply,cur:-1,active:false};
     const T=()=>parseFloat(getComputedStyle(stage).top)||0;
     const span=()=>track.offsetHeight-stage.offsetHeight;
-    it.pos=k=>span()*(k+.5)/n;               // 구간 안에서의 진행 위치
-    it.layout=()=>it.pts.forEach((d,k)=>{d.style.top=(it.pos(k)-T())+'px';});
-    it.go=k=>scrollTo({top:track.getBoundingClientRect().top+scrollY-T()+it.pos(k),behavior:rm()?'auto':'smooth'});
-    function commit(k){it.cur=k;it.last=performance.now();apply(k);if(it.active)renderHud(it);}
-    function pump(){
-      clearTimeout(it.timer);
-      if(it.cur===it.target)return;
-      const wait=rm()?0:Math.max(0,it.last+DWELL-performance.now());
-      it.timer=setTimeout(()=>{commit(it.cur+(it.target>it.cur?1:-1));pump();},wait);
-    }
+    it.start=()=>track.getBoundingClientRect().top+scrollY-T();   // 고정이 시작되는 스크롤 위치
+    it.end=()=>it.start()+span();
+    it.at=k=>it.start()+span()*(k+.5)/n;                           // k단계의 스크롤 위치
+    it.go=(k,smooth=true)=>{lastStep=performance.now();to(it.at(Math.max(0,Math.min(n-1,k))),smooth);};
     it.update=()=>{
-      const r=track.getBoundingClientRect(),t=T();
-      const p=Math.min(Math.max((t-r.top)/span(),0),.9999);
+      const y=scrollY,s=it.start(),e=it.end();
+      const p=Math.min(Math.max((y-s)/(e-s),0),.9999);
       const k=Math.floor(p*n);
-      const active=r.top<=t+1&&r.bottom>=t+stage.offsetHeight-1;
-      if(active&&!it.active){            // 구간 진입: 들어온 방향의 첫 단계부터 보여줌
-        it.active=true;clearTimeout(it.timer);
-        commit(dirDown?0:n-1);
-      }else if(!active&&it.active){it.active=false;}
-      it.target=k;
-      if(!it.active){clearTimeout(it.timer);if(it.cur!==k)commit(k);}  // 화면 밖에서는 즉시 맞춤
-      else pump();
+      it.active=y>=s-1&&y<=e+1;
+      if(k!==it.cur){it.cur=k;apply(k);if(it.active)renderHud(it);}
     };
     items.push(it);
-    it.layout();apply(0);it.update();
+    it.update();
     return it;
   }
+
+  // 입력 한 번을 처리. 고정 구간이 관련되면 true(기본 스크롤을 막음)
+  function stepInput(down,y,delta,isNew){
+    const now=performance.now();
+    for(const it of items){
+      const s=it.start(),e=it.end();
+      // 구간 밖에서 한 번에 구간을 넘어가려는 입력 → 구간 입구(들어온 방향의 첫 단계)에서 멈춤
+      if(down&&y<s-1&&y+delta>=s-1){it.go(0,Math.abs(s-y)<1200);return true;}
+      if(!down&&y>e+1&&y+delta<=e+1){it.go(it.n-1,Math.abs(y-e)<1200);return true;}
+      // 구간 안: 제스처 하나당 한 단계
+      if(y>=s-1&&y<=e+1){
+        if(!isNew||now-lastStep<GAP)return true;              // 같은 제스처(관성)이거나 너무 빠름 → 무시
+        const k=it.cur;
+        if(down&&k>=it.n-1){lastStep=now;to(e+2,true);return true;}   // 마지막 단계에서 아래로 → 구간을 벗어남
+        if(!down&&k<=0){lastStep=now;to(s-2,true);return true;}       // 첫 단계에서 위로 → 구간을 벗어남
+        it.go(k+(down?1:-1));return true;
+      }
+    }
+    return false;
+  }
+
+  function onWheel(ev){
+    if(ev.ctrlKey||Math.abs(ev.deltaY)<Math.abs(ev.deltaX))return;
+    const now=performance.now(),isNew=now-lastWheel>BURST;lastWheel=now;
+    const d=ev.deltaY*(ev.deltaMode===1?32:ev.deltaMode===2?innerHeight:1);
+    if(d!==0&&stepInput(d>0,scrollY,d,isNew))ev.preventDefault();
+  }
+  function onKey(ev){
+    const t=ev.target;
+    if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+    if(t&&t.tagName==='BUTTON'&&ev.key===' ')return;
+    if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+    let down=null,d=0;
+    if(ev.key==='ArrowDown'){down=true;d=40;}else if(ev.key==='ArrowUp'){down=false;d=-40;}
+    else if(ev.key==='PageDown'||(ev.key===' '&&!ev.shiftKey)){down=true;d=innerHeight*.9;}
+    else if(ev.key==='PageUp'||(ev.key===' '&&ev.shiftKey)){down=false;d=-innerHeight*.9;}
+    if(down===null)return;
+    if(stepInput(down,scrollY,d,true))ev.preventDefault();
+  }
+  function onTouchStart(ev){touchY=ev.touches[0].clientY;touchUsed=false;}
+  function onTouchMove(ev){
+    if(touchY==null)return;
+    const dy=touchY-ev.touches[0].clientY;
+    const inZone=items.some(it=>scrollY>=it.start()-1&&scrollY<=it.end()+1);
+    if(inZone){ev.preventDefault();
+      if(!touchUsed&&Math.abs(dy)>40){touchUsed=true;stepInput(dy>0,scrollY,dy,true);}}
+  }
+
   function tick(){
-    if(scrollY!==lastY){dirDown=scrollY>lastY;lastY=scrollY;}
-    let a=null;
-    items.forEach(it=>{it.update();if(it.active)a=it;});
+    let a=null;items.forEach(it=>{it.update();if(it.active)a=it;});
     if(!hud)return;
     if(a){renderHud(a);hud.classList.add('show');}else hud.classList.remove('show');
   }
-  window.SnapKit={add,refresh(){items.forEach(it=>it.layout());tick();}};
+  window.SnapKit={add,refresh:tick};
   css();
-  document.addEventListener('DOMContentLoaded',()=>{makeHud();addEventListener('scroll',tick,{passive:true});addEventListener('resize',()=>{items.forEach(it=>it.layout());tick();});tick();});
+  addEventListener('wheel',onWheel,{passive:false});
+  addEventListener('keydown',onKey);
+  addEventListener('touchstart',onTouchStart,{passive:true});
+  addEventListener('touchmove',onTouchMove,{passive:false});
+  document.addEventListener('DOMContentLoaded',()=>{
+    hud=document.createElement('nav');hud.id='snapHud';hud.setAttribute('aria-label','이 구간의 단계');document.body.appendChild(hud);
+    addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
+  });
 })();
 </script>
 </head>
