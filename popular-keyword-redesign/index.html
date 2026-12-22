@@ -120,6 +120,17 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 .pj-list .cur .pj-d{color:#a2abb9}
 .pj-now{font:600 14px/1.5 "Pretendard Variable",Pretendard,sans-serif;color:#a2abb9;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.pj-list *{transition:none!important}}
+/* 와이어프레임 전환 */
+.wr-tabs{display:flex;justify-content:center;gap:6px;margin-bottom:12px}
+.wr-tab{border:1px solid #d4d7de;background:#fff;border-radius:99px;padding:3px 12px;font:500 15px/1.6 var(--inter);color:var(--n700);cursor:pointer;transition:background-color .3s,color .3s,border-color .3s}
+.wr-tab.sel{background:#2a303c;border-color:#2a303c;color:#fff}
+.wr-tab:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.wr-view{position:relative;width:280px;height:576px}
+.wr-img{position:absolute;left:0;top:0;visibility:hidden}
+.wr-img.on{visibility:visible}
+.wr-cover{position:absolute;left:0;right:0;top:344px;height:30px;border-top:2px dashed var(--pink);background:linear-gradient(#fa005000,#fa005026);opacity:0;transition:opacity .4s}
+.wr-cover span{position:absolute;right:8px;top:-30px;background:var(--pink);color:#fff;font:600 13px/1.5 var(--pre);padding:2px 8px;border-radius:6px;white-space:nowrap}
+#wire[data-w="0"] .wr-cover{opacity:1}
 </style>
 </head>
 <body>
@@ -587,11 +598,13 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
   </div>
 </div>
 <div class="a sec" style="top:9904.55px">디자인</div>
-<div class="a" style="left:129px;top:10036px;width:280px;display:flex;flex-direction:column;gap:10px;align-items:center">
-  <p class="body16">쭉 펼쳐진 순위</p><img src="img/wire_asis.png" width="280" height="576" alt="1열 순위 와이어프레임">
-</div>
-<div class="a" style="left:476px;top:10036px;width:280px;display:flex;flex-direction:column;gap:10px;align-items:center">
-  <p class="body16">2열 구조</p><img src="img/wire_tobe.png" width="280" height="576" alt="2열 순위 와이어프레임">
+<div class="a" id="wire" style="left:302px;top:10028px;width:280px">
+  <div class="wr-tabs" role="group" aria-label="와이어프레임 비교"><button type="button" class="wr-tab sel" data-w="0" aria-pressed="true">쭉 펼쳐진 순위</button><button type="button" class="wr-tab" data-w="1" aria-pressed="false">2열 구조</button></div>
+  <div class="wr-view">
+    <img class="wr-img on" src="img/wire_asis.png" width="280" height="576" alt="1열 순위 와이어프레임">
+    <img class="wr-img" src="img/wire_tobe.png" width="280" height="576" alt="2열 순위 와이어프레임">
+    <div class="wr-cover" aria-hidden="true"><span>하위 순위가 키보드에 가려짐</span></div>
+  </div>
 </div>
 <p class="a lab nw" style="left:819px;top:10105px;color:var(--n900)">모듈 구조</p>
 <p class="a body16 nw" style="left:819px;top:10147px">검색 홈에 진입하면 검색창이 자동 활성화되기 때문에,<br>키워드가 바로 올라오는 구조입니다.<br>하위 순위가 키보드에 가려지는 것을 방지 하기 위해 2열 구조로 구현했습니다.</p>
@@ -798,6 +811,20 @@ TOP 10 인기 검색어</p>
     el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});
   });
   onScroll();
+}
+</script>
+<script>
+{
+// 와이어프레임: 같은 자리에서 1열 ↔ 2열 전환 (보이는 동안 자동, 클릭 시 해당 화면)
+const w=document.getElementById('wire');
+if(w){
+  const tabs=[...w.querySelectorAll('.wr-tab')],imgs=[...w.querySelectorAll('.wr-img')];let cur=0,tm=null,vis=false;
+  function show(n){cur=n;w.dataset.w=n;tabs.forEach((t,i)=>{t.classList.toggle('sel',i===n);t.setAttribute('aria-pressed',i===n)});imgs.forEach((m,i)=>m.classList.toggle('on',i===n));}
+  function loop(){clearInterval(tm);if(vis&&!matchMedia('(prefers-reduced-motion: reduce)').matches)tm=setInterval(()=>show(1-cur),2800);}
+  tabs.forEach((t,i)=>t.addEventListener('click',()=>{show(i);loop();}));
+  new IntersectionObserver(es=>es.forEach(e=>{vis=e.isIntersecting;loop();}),{threshold:.4}).observe(w);
+  show(0);
+}
 }
 </script>
 </body>
