@@ -17,7 +17,7 @@ body{min-width:1440px;-webkit-font-smoothing:antialiased;word-break:keep-all;col
 img{display:block}
 p{margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#page{position:relative;width:1440px;height:14498px;margin:0 auto;background:#fff;overflow:clip}
+#page{position:relative;width:1440px;height:14057px;margin:0 auto;background:#fff;overflow:clip}
 .a{position:absolute}
 .nw{white-space:nowrap}
 /* type */
@@ -101,6 +101,25 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 #rkThought .rk-r.up{opacity:0;transform:translateY(-48px)}
 @media (prefers-reduced-motion:reduce){#rkThought .rk-r{transition:none}}
 #rankStage{position:sticky;top:max(84px,calc(50vh - 376px));height:752px;width:1440px;margin-left:-0px}
+/* 다른 프로젝트 목록 */
+.pj{position:absolute;left:40px;width:1360px}
+.pj-h{padding-bottom:14px;border-bottom:1px solid #6a768a;font:700 16px/1.5 "Pretendard Variable",Pretendard,sans-serif;color:#384351}
+.pj-list{list-style:none;margin:0;padding:0}
+.pj-list li{border-bottom:1px solid #eeeff2}
+.pj-list a,.pj-list .cur{display:grid;grid-template-columns:1fr auto;align-items:center;gap:40px;padding:36px 24px;text-decoration:none;color:#000;border-radius:10px;transition:background-color .25s}
+.pj-list a:hover,.pj-list a:focus-visible{background:#f9f9fb;outline:none}
+.pj-list a:focus-visible{box-shadow:0 0 0 2px #fa0050 inset}
+.pj-t{font:600 28px/1.5 "Pretendard Variable",Pretendard,sans-serif;transition:color .25s}
+.pj-list a:hover .pj-t{color:#fa0050}
+.pj-d{margin-top:6px;font:400 16px/1.6 Inter,"Apple SD Gothic Neo","Pretendard Variable",sans-serif;color:#495465}
+.pj-go{font:700 16px/1.5 "Pretendard Variable",Pretendard,sans-serif;color:#495465;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.pj-list a:hover .pj-go{color:#fa0050}
+.pj-go svg{transition:transform .25s}
+.pj-list a:hover .pj-go svg{transform:translateX(4px)}
+.pj-list .cur .pj-t{color:#a2abb9}
+.pj-list .cur .pj-d{color:#a2abb9}
+.pj-now{font:600 14px/1.5 "Pretendard Variable",Pretendard,sans-serif;color:#a2abb9;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.pj-list *{transition:none!important}}
 </style>
 </head>
 <body>
@@ -619,6 +638,8 @@ TOP 10 인기 검색어</p>
   <p class="cmp">다음 프로젝트</p>
   <p style="font:500 18px/1.6 var(--inter)">성공적인 배포와 높은 전환율을 바탕으로, 검색 팀은 인기 검색어 개선 이후 본격적으로 탐색 모듈 제작에 들어갔습니다.</p>
 </div>
+
+<nav class="pj" aria-label="다른 프로젝트" style="top:13518px"><div class="pj-h">다른 프로젝트</div><ul class="pj-list"><li><div class="cur" aria-current="page"><div><p class="pj-t">인기 검색어 개편</p><p class="pj-d">사용자가 검색한 트렌드가 보이도록 인기 검색어를 개편해, 검색 결과로의 전환율이 +103.58% 늘었습니다.</p></div><span class="pj-now">지금 보고 있는 프로젝트</span></div></li><li><a href="../menu-recommendation/index.html"><div><p class="pj-t">메뉴 추천 모듈</p><p class="pj-d">무엇을 먹을지 정하지 못한 탐색형 사용자에게 음식 이미지로 메뉴를 추천해, 검색 홈 방문율이 +5.44% 늘었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li></ul></nav>
 
 </div>
 <script>
