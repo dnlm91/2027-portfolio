@@ -168,30 +168,51 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
     return it;
   }
 
-  // 입력 한 번을 처리. 고정 구간이 관련되면 true(기본 스크롤을 막음)
+  // 섹션 제목 위치(고정 제목 바와 같은 높이)에 멈춤 지점
+  const LINE=32;
+  function secStops(){
+    return [...document.querySelectorAll('#page .sec, #page nav.pj')]
+      .filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'))
+      .map(el=>Math.round(el.getBoundingClientRect().top+scrollY-LINE));
+  }
+  let absorbing=false;
+  // 입력 한 번을 처리. 기본 스크롤을 막아야 하면 true
   function stepInput(down,y,delta,isNew){
     const now=performance.now();
+    if(isNew)absorbing=false;
+    if(absorbing)return true;                              // 멈춘 뒤 같은 제스처의 남은 관성은 흡수
+    // 1) 고정 구간 안: 제스처 하나당 한 단계
     for(const it of items){
       const s=it.start(),e=it.end();
-      // 구간 밖에서 한 번에 구간을 넘어가려는 입력 → 구간 입구(들어온 방향의 첫 단계)에서 멈춤
-      if(down&&y<s-1&&y+delta>=s-1){it.go(0,Math.abs(s-y)<1200);return true;}
-      if(!down&&y>e+1&&y+delta<=e+1){it.go(it.n-1,Math.abs(y-e)<1200);return true;}
-      // 구간 안: 제스처 하나당 한 단계
       if(y>=s-1&&y<=e+1){
-        if(!isNew||now-lastStep<GAP)return true;              // 같은 제스처(관성)이거나 너무 빠름 → 무시
+        if(!isNew||now-lastStep<GAP)return true;
+        lastStep=now;
         const k=it.cur;
-        if(down&&k>=it.n-1){lastStep=now;to(e+2,true);return true;}   // 마지막 단계에서 아래로 → 구간을 벗어남
-        if(!down&&k<=0){lastStep=now;to(s-2,true);return true;}       // 첫 단계에서 위로 → 구간을 벗어남
+        if(down&&k>=it.n-1){to(e+2,false);return true;}   // 마지막 단계 → 바로 구간 밖으로, 이후 관성은 자연 스크롤
+        if(!down&&k<=0){to(s-2,false);return true;}
         it.go(k+(down?1:-1));return true;
       }
     }
+    // 2) 구간 밖: 이번 이동이 섹션 제목이나 고정 구간 입구를 지나가면 그 자리에서 멈춤
+    let best=null;
+    const stops=secStops().map(p=>({b:p,t:p}));
+    items.forEach(it=>stops.push(down?{b:it.start(),t:it.at(0)}:{b:it.end(),t:it.at(it.n-1)}));
+    for(const st of stops){
+      if(down&&y<st.b-1&&y+delta>=st.b-1&&(!best||st.b<best.b))best=st;
+      if(!down&&y>st.b+1&&y+delta<=st.b+1&&(!best||st.b>best.b))best=st;
+    }
+    if(best){lastStep=now;absorbing=true;to(best.t,Math.abs(best.t-y)<1400);return true;}
     return false;
   }
 
+  let prevAbs=0;
   function onWheel(ev){
     if(ev.ctrlKey||Math.abs(ev.deltaY)<Math.abs(ev.deltaX))return;
-    const now=performance.now(),isNew=now-lastWheel>BURST;lastWheel=now;
-    const d=ev.deltaY*(ev.deltaMode===1?32:ev.deltaMode===2?innerHeight:1);
+    const now=performance.now();
+    const d=ev.deltaY*(ev.deltaMode===1?32:ev.deltaMode===2?innerHeight:1),ad=Math.abs(d);
+    // 새 제스처: 잠깐 멈춘 뒤 다시 굴렸거나, 줄어들던 관성 중에 다시 세게 튕긴 경우
+    const isNew=now-lastWheel>BURST||(ad>prevAbs*1.8&&ad>14&&now-lastStep>250);
+    lastWheel=now;prevAbs=ad;
     if(d!==0&&stepInput(d>0,scrollY,d,isNew))ev.preventDefault();
   }
   function onKey(ev){
