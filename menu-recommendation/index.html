@@ -234,49 +234,63 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
     addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
   });
 })();
-/* 진행 표시(좌측): 페이지 전체 진행도 + 섹션 위치 점. 점을 누르면 해당 섹션으로 이동 */
+/* Floating TOC: 좌측 하단에 현재 섹션을 보여주고, 펼치면 전체 목차와 진행도. 항목을 누르면 해당 섹션으로 이동 */
 (function(){
   const LINE=32;
   const s=document.createElement('style');
-  s.textContent=`#progRail{position:fixed;left:16px;top:50%;transform:translateY(-50%);height:min(52vh,460px);width:12px;z-index:20}
-#progRail .tr{position:absolute;left:5px;top:0;bottom:0;width:2px;border-radius:2px;background:#e3e6ea}
-#progRail .fl{position:absolute;left:5px;top:0;width:2px;border-radius:2px;background:#2a303c;height:0}
-#progRail button{position:absolute;left:0;width:12px;height:12px;margin-top:-6px;padding:0;border:2px solid #c3c8d0;border-radius:50%;background:#fff;cursor:pointer;transition:border-color .25s,background-color .25s,transform .25s}
-#progRail button.past{border-color:#2a303c}
-#progRail button.on{border-color:#fa0050;background:#fa0050;transform:scale(1.15)}
-#progRail button:focus-visible{outline:2px solid #2772e2;outline-offset:2px}
-#progRail button span{position:absolute;left:20px;top:50%;transform:translate(-4px,-50%);white-space:nowrap;font:600 13px/1.4 "Pretendard Variable",Pretendard,sans-serif;color:#2a303c;background:rgba(255,255,255,.95);padding:3px 8px;border-radius:6px;box-shadow:0 2px 10px rgba(42,48,60,.12);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
-#progRail button:hover span,#progRail button:focus-visible span{opacity:1;transform:translate(0,-50%)}
-@media (min-width:1680px){#progRail{left:max(16px,calc(50% - 720px - 200px))}#progRail button span{opacity:1;transform:translate(0,-50%);box-shadow:none;background:none;color:#a2abb9;font-weight:500}#progRail button.on span{color:#2a303c;font-weight:700}}
-@media (max-width:1199px){#progRail{left:6px}}
-@media (prefers-reduced-motion:reduce){#progRail *{transition:none!important}}`;
+  s.textContent=`#ftoc{position:fixed;left:24px;bottom:24px;z-index:30;font-family:"Pretendard Variable",Pretendard,sans-serif}
+#ftoc .bt{display:flex;align-items:center;gap:10px;max-width:280px;padding:10px 14px 10px 12px;border:0;border-radius:99px;background:#2a303c;color:#fff;cursor:pointer;box-shadow:0 6px 24px rgba(42,48,60,.22);transition:opacity .3s,transform .3s}
+#ftoc .bt:focus-visible{outline:2px solid #fa0050;outline-offset:3px}
+#ftoc .ring{flex:none;width:22px;height:22px}
+#ftoc .ring circle{fill:none;stroke-width:3}
+#ftoc .cur{font-weight:600;font-size:14px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ftoc .chev{flex:none;width:12px;height:12px;transition:transform .25s}
+#ftoc.open .chev{transform:rotate(180deg)}
+#ftoc .pn{position:absolute;left:0;bottom:calc(100% + 10px);width:300px;max-height:min(60vh,520px);overflow:auto;padding:16px 8px 8px;border-radius:16px;background:#fff;box-shadow:0 10px 40px rgba(42,48,60,.18);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .22s,transform .22s,visibility 0s .22s}
+#ftoc.open .pn{opacity:1;visibility:visible;transform:none;transition:opacity .22s,transform .22s}
+#ftoc .pt{padding:0 12px 10px;font-size:12px;font-weight:600;color:#a2abb9}
+#ftoc ol{list-style:none;margin:0;padding:0}
+#ftoc li button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:10px;background:none;text-align:left;font:500 14px/1.45 "Pretendard Variable",Pretendard,sans-serif;color:#6a768a;cursor:pointer}
+#ftoc li button:hover{background:#f5f6f8;color:#2a303c}
+#ftoc li button:focus-visible{outline:2px solid #2772e2;outline-offset:-2px}
+#ftoc li button i{flex:none;width:6px;height:6px;border-radius:50%;background:#d4d7de}
+#ftoc li.past button{color:#2a303c}#ftoc li.past button i{background:#2a303c}
+#ftoc li.on button{color:#2a303c;font-weight:700;background:#f5f6f8}#ftoc li.on button i{background:#fa0050}
+@media (max-width:1199px){#ftoc{left:12px;bottom:12px}#ftoc .bt{padding:8px 12px 8px 10px}#ftoc .cur{font-size:13px}}
+@media (prefers-reduced-motion:reduce){#ftoc *{transition:none!important}}`;
   document.head.appendChild(s);
   document.addEventListener('DOMContentLoaded',()=>{
     const secs=[...document.querySelectorAll('#page .sec, #page nav.pj')].filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'));
     if(!secs.length)return;
-    const rail=document.createElement('nav');rail.id='progRail';rail.setAttribute('aria-label','페이지 진행');
-    rail.innerHTML='<div class="tr"></div><div class="fl"></div>';
+    const R=8,C=2*Math.PI*R;
+    const w=document.createElement('nav');w.id='ftoc';w.setAttribute('aria-label','목차');
+    const title=(document.title||'').trim();
+    w.innerHTML=`<div class="pn" id="ftocPanel"><div class="pt">${title}</div><ol></ol></div>
+<button type="button" class="bt" aria-expanded="false" aria-controls="ftocPanel">
+<svg class="ring" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="${R}" stroke="rgba(255,255,255,.25)"/><circle class="pg" cx="11" cy="11" r="${R}" stroke="#fa0050" stroke-linecap="round" transform="rotate(-90 11 11)" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+<span class="cur">목차</span><svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg></button>`;
+    const ol=w.querySelector('ol'),bt=w.querySelector('.bt'),cur=w.querySelector('.cur'),pg=w.querySelector('.pg');
     const items=secs.map(el=>{
-      const b=document.createElement('button');b.type='button';
       const name=el.matches('nav.pj')?'다른 프로젝트':el.textContent.trim();
-      b.setAttribute('aria-label',name+'(으)로 이동');b.innerHTML=`<span>${name}</span>`;
-      b.onclick=()=>scrollTo({top:el.getBoundingClientRect().top+scrollY-LINE*PZ(),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-      rail.appendChild(b);return {el,b};
+      const li=document.createElement('li');li.innerHTML=`<button type="button"><i></i><span></span></button>`;
+      li.querySelector('span').textContent=name;
+      li.querySelector('button').onclick=()=>{toggle(false);scrollTo({top:el.getBoundingClientRect().top+scrollY-LINE*(window.PZ?PZ():1),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
+      ol.appendChild(li);return {el,li,name};
     });
-    document.body.appendChild(rail);
-    const fl=rail.querySelector('.fl');
+    document.body.appendChild(w);
+    function toggle(open){w.classList.toggle('open',open);bt.setAttribute('aria-expanded',open);}
+    bt.onclick=()=>toggle(!w.classList.contains('open'));
+    document.addEventListener('click',e=>{if(!w.contains(e.target))toggle(false);});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('open')){toggle(false);bt.focus();}});
     function upd(){
-      const max=Math.max(1,document.documentElement.scrollHeight-innerHeight),H=rail.offsetHeight;
-      fl.style.height=(Math.min(1,scrollY/max)*H)+'px';
-      let cur=-1;
-      items.forEach((it,i)=>{
-        const top=it.el.getBoundingClientRect().top+scrollY-LINE*PZ();
-        it.b.style.top=(Math.min(1,Math.max(0,top/max))*H)+'px';
-        if(scrollY>=top-2)cur=i;
-      });
-      items.forEach((it,i)=>{it.b.classList.toggle('on',i===cur);it.b.classList.toggle('past',i<cur);it.b.setAttribute('aria-current',i===cur?'location':'false');});
+      const max=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+      pg.setAttribute('stroke-dashoffset',(C*(1-Math.min(1,scrollY/max))).toFixed(2));
+      let k=-1;
+      items.forEach((it,i)=>{if(scrollY>=it.el.getBoundingClientRect().top+scrollY-LINE*(window.PZ?PZ():1)-2)k=i;});
+      items.forEach((it,i)=>{it.li.classList.toggle('on',i===k);it.li.classList.toggle('past',i<k);it.li.querySelector('button').setAttribute('aria-current',i===k?'location':'false');});
+      cur.textContent=k>=0?items[k].name:'목차';
     }
-    addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();setTimeout(upd,800);
+    addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();
   });
 })();
 </script>
