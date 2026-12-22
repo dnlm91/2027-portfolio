@@ -264,61 +264,43 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
     addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
   });
 })();
-/* Floating TOC: 좌측 하단에 현재 섹션을 보여주고, 펼치면 전체 목차와 진행도. 항목을 누르면 해당 섹션으로 이동 */
+/* 진행 표시: 화면 맨 위에 읽은 위치를 보여주는 막대 + 넓은 화면에서는 왼쪽 여백에 목차 */
 (function(){
   const LINE=32;
   const s=document.createElement('style');
-  s.textContent=`#ftoc{position:fixed;left:24px;bottom:24px;z-index:30;font-family:"Pretendard Variable",Pretendard,sans-serif}
-#ftoc .bt{display:flex;align-items:center;gap:10px;max-width:280px;padding:10px 14px 10px 12px;border:0;border-radius:99px;background:#2a303c;color:#fff;cursor:pointer;box-shadow:0 6px 24px rgba(42,48,60,.22);transition:opacity .3s,transform .3s}
-#ftoc .bt:focus-visible{outline:2px solid #fa0050;outline-offset:3px}
-#ftoc .ring{flex:none;width:22px;height:22px}
-#ftoc .ring circle{fill:none;stroke-width:3}
-#ftoc .cur{font-weight:600;font-size:14px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ftoc .chev{flex:none;width:12px;height:12px;transition:transform .25s}
-#ftoc.open .chev{transform:rotate(180deg)}
-#ftoc .pn{position:absolute;left:0;bottom:calc(100% + 10px);width:300px;max-height:min(60vh,520px);overflow:auto;padding:16px 8px 8px;border-radius:16px;background:#fff;box-shadow:0 10px 40px rgba(42,48,60,.18);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .22s,transform .22s,visibility 0s .22s}
-#ftoc.open .pn{opacity:1;visibility:visible;transform:none;transition:opacity .22s,transform .22s}
-#ftoc .pt{padding:0 12px 10px;font-size:12px;font-weight:600;color:#a2abb9}
-#ftoc ol{list-style:none;margin:0;padding:0}
-#ftoc li button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:10px;background:none;text-align:left;font:500 14px/1.45 "Pretendard Variable",Pretendard,sans-serif;color:#6a768a;cursor:pointer}
-#ftoc li button:hover{background:#f5f6f8;color:#2a303c}
-#ftoc li button:focus-visible{outline:2px solid #2772e2;outline-offset:-2px}
-#ftoc li button i{flex:none;width:6px;height:6px;border-radius:50%;background:#d4d7de}
-#ftoc li.past button{color:#2a303c}#ftoc li.past button i{background:#2a303c}
-#ftoc li.on button{color:#2a303c;font-weight:700;background:#f5f6f8}#ftoc li.on button i{background:#fa0050}
-@media (max-width:1199px){#ftoc{left:12px;bottom:12px}#ftoc .bt{padding:8px 12px 8px 10px}#ftoc .cur{font-size:13px}}
-@media (prefers-reduced-motion:reduce){#ftoc *{transition:none!important}}`;
+  s.textContent=`#readBar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:40;pointer-events:none}
+#readBar i{display:block;height:100%;width:100%;background:#fa0050;transform-origin:0 50%;transform:scaleX(0)}
+#sideToc{position:fixed;top:50%;left:calc((100vw - 1440px) / 2 - 184px);width:160px;transform:translateY(-50%);z-index:20;display:none;font-family:"Pretendard Variable",Pretendard,sans-serif}
+#sideToc .pt{margin:0 0 12px 14px;font-size:12px;font-weight:600;line-height:1.4;color:#a2abb9}
+#sideToc ol{list-style:none;margin:0;padding:0;border-left:1px solid #e3e6ea}
+#sideToc button{display:block;width:100%;margin-left:-1px;padding:6px 0 6px 13px;border:0;border-left:2px solid transparent;background:none;text-align:left;font:500 13px/1.45 "Pretendard Variable",Pretendard,sans-serif;color:#a2abb9;cursor:pointer;transition:color .2s,border-color .2s}
+#sideToc button:hover{color:#2a303c}
+#sideToc button:focus-visible{outline:2px solid #2772e2;outline-offset:2px;border-radius:2px}
+#sideToc li.past button{color:#6a768a}
+#sideToc li.on button{color:#2a303c;font-weight:700;border-left-color:#fa0050}
+@media (min-width:1808px){#sideToc{display:block}}
+@media (prefers-reduced-motion:reduce){#sideToc *{transition:none!important}}`;
   document.head.appendChild(s);
   document.addEventListener('DOMContentLoaded',()=>{
+    const bar=document.createElement('div');bar.id='readBar';bar.setAttribute('aria-hidden','true');bar.innerHTML='<i></i>';
+    document.body.appendChild(bar);const fill=bar.firstChild;
     const secs=[...document.querySelectorAll('#page .sec, #page nav.pj')].filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'));
-    if(!secs.length)return;
-    const R=8,C=2*Math.PI*R;
-    const w=document.createElement('nav');w.id='ftoc';w.setAttribute('aria-label','목차');
-    const title=(document.title||'').trim();
-    w.innerHTML=`<div class="pn" id="ftocPanel"><div class="pt">${title}</div><ol></ol></div>
-<button type="button" class="bt" aria-expanded="false" aria-controls="ftocPanel">
-<svg class="ring" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="${R}" stroke="rgba(255,255,255,.25)"/><circle class="pg" cx="11" cy="11" r="${R}" stroke="#fa0050" stroke-linecap="round" transform="rotate(-90 11 11)" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
-<span class="cur">목차</span><svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg></button>`;
-    const ol=w.querySelector('ol'),bt=w.querySelector('.bt'),cur=w.querySelector('.cur'),pg=w.querySelector('.pg');
+    const nav=document.createElement('nav');nav.id='sideToc';nav.setAttribute('aria-label','목차');
+    nav.innerHTML=`<div class="pt"></div><ol></ol>`;nav.querySelector('.pt').textContent=(document.title||'').trim();
+    const ol=nav.querySelector('ol');
+    const z=()=>window.PZ?PZ():1;
     const items=secs.map(el=>{
-      const name=el.matches('nav.pj')?'다른 프로젝트':el.textContent.trim();
-      const li=document.createElement('li');li.innerHTML=`<button type="button"><i></i><span></span></button>`;
-      li.querySelector('span').textContent=name;
-      li.querySelector('button').onclick=()=>{toggle(false);scrollTo({top:el.getBoundingClientRect().top+scrollY-LINE*(window.PZ?PZ():1),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};
-      ol.appendChild(li);return {el,li,name};
+      const li=document.createElement('li');const b=document.createElement('button');b.type='button';
+      b.textContent=el.matches('nav.pj')?'다른 프로젝트':el.textContent.trim();
+      b.onclick=()=>scrollTo({top:el.getBoundingClientRect().top+scrollY-LINE*z(),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      li.appendChild(b);ol.appendChild(li);return {el,li,b};
     });
-    document.body.appendChild(w);
-    function toggle(open){w.classList.toggle('open',open);bt.setAttribute('aria-expanded',open);}
-    bt.onclick=()=>toggle(!w.classList.contains('open'));
-    document.addEventListener('click',e=>{if(!w.contains(e.target))toggle(false);});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&w.classList.contains('open')){toggle(false);bt.focus();}});
+    if(items.length)document.body.appendChild(nav);
     function upd(){
       const max=Math.max(1,document.documentElement.scrollHeight-innerHeight);
-      pg.setAttribute('stroke-dashoffset',(C*(1-Math.min(1,scrollY/max))).toFixed(2));
-      let k=-1;
-      items.forEach((it,i)=>{if(scrollY>=it.el.getBoundingClientRect().top+scrollY-LINE*(window.PZ?PZ():1)-2)k=i;});
-      items.forEach((it,i)=>{it.li.classList.toggle('on',i===k);it.li.classList.toggle('past',i<k);it.li.querySelector('button').setAttribute('aria-current',i===k?'location':'false');});
-      cur.textContent=k>=0?items[k].name:'목차';
+      fill.style.transform=`scaleX(${Math.min(1,scrollY/max).toFixed(4)})`;
+      let k=-1;items.forEach((it,i)=>{if(scrollY>=it.el.getBoundingClientRect().top+scrollY-LINE*z()-2)k=i;});
+      items.forEach((it,i)=>{it.li.classList.toggle('on',i===k);it.li.classList.toggle('past',i<k);it.b.setAttribute('aria-current',i===k?'location':'false');});
     }
     addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();
   });
