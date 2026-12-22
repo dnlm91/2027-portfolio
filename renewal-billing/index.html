@@ -252,6 +252,50 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
     addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
   });
 })();
+/* 진행 표시(좌측): 페이지 전체 진행도 + 섹션 위치 점. 점을 누르면 해당 섹션으로 이동 */
+(function(){
+  const LINE=32;
+  const s=document.createElement('style');
+  s.textContent=`#progRail{position:fixed;left:16px;top:50%;transform:translateY(-50%);height:min(52vh,460px);width:12px;z-index:20}
+#progRail .tr{position:absolute;left:5px;top:0;bottom:0;width:2px;border-radius:2px;background:#e3e6ea}
+#progRail .fl{position:absolute;left:5px;top:0;width:2px;border-radius:2px;background:#2a303c;height:0}
+#progRail button{position:absolute;left:0;width:12px;height:12px;margin-top:-6px;padding:0;border:2px solid #c3c8d0;border-radius:50%;background:#fff;cursor:pointer;transition:border-color .25s,background-color .25s,transform .25s}
+#progRail button.past{border-color:#2a303c}
+#progRail button.on{border-color:#fa0050;background:#fa0050;transform:scale(1.15)}
+#progRail button:focus-visible{outline:2px solid #2772e2;outline-offset:2px}
+#progRail button span{position:absolute;left:20px;top:50%;transform:translate(-4px,-50%);white-space:nowrap;font:600 13px/1.4 "Pretendard Variable",Pretendard,sans-serif;color:#2a303c;background:rgba(255,255,255,.95);padding:3px 8px;border-radius:6px;box-shadow:0 2px 10px rgba(42,48,60,.12);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#progRail button:hover span,#progRail button:focus-visible span{opacity:1;transform:translate(0,-50%)}
+@media (min-width:1680px){#progRail{left:max(16px,calc(50% - 720px - 200px))}#progRail button span{opacity:1;transform:translate(0,-50%);box-shadow:none;background:none;color:#a2abb9;font-weight:500}#progRail button.on span{color:#2a303c;font-weight:700}}
+@media (prefers-reduced-motion:reduce){#progRail *{transition:none!important}}`;
+  document.head.appendChild(s);
+  document.addEventListener('DOMContentLoaded',()=>{
+    const secs=[...document.querySelectorAll('#page .sec, #page nav.pj')].filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'));
+    if(!secs.length)return;
+    const rail=document.createElement('nav');rail.id='progRail';rail.setAttribute('aria-label','페이지 진행');
+    rail.innerHTML='<div class="tr"></div><div class="fl"></div>';
+    const items=secs.map(el=>{
+      const b=document.createElement('button');b.type='button';
+      const name=el.matches('nav.pj')?'다른 프로젝트':el.textContent.trim();
+      b.setAttribute('aria-label',name+'(으)로 이동');b.innerHTML=`<span>${name}</span>`;
+      b.onclick=()=>scrollTo({top:el.getBoundingClientRect().top+scrollY-LINE,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      rail.appendChild(b);return {el,b};
+    });
+    document.body.appendChild(rail);
+    const fl=rail.querySelector('.fl');
+    function upd(){
+      const max=Math.max(1,document.documentElement.scrollHeight-innerHeight),H=rail.offsetHeight;
+      fl.style.height=(Math.min(1,scrollY/max)*H)+'px';
+      let cur=-1;
+      items.forEach((it,i)=>{
+        const top=it.el.getBoundingClientRect().top+scrollY-LINE;
+        it.b.style.top=(Math.min(1,Math.max(0,top/max))*H)+'px';
+        if(scrollY>=top-2)cur=i;
+      });
+      items.forEach((it,i)=>{it.b.classList.toggle('on',i===cur);it.b.classList.toggle('past',i<cur);it.b.setAttribute('aria-current',i===cur?'location':'false');});
+    }
+    addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd();setTimeout(upd,800);
+  });
+})();
 </script>
 </head>
 <body>
@@ -263,8 +307,7 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
 <div class="rf-tabs"><button class="rf-tab sel" data-i="0" type="button">ASIS</button><button class="rf-tab" data-i="1" type="button">TOBE</button><div class="rf-cap"><span class="on">기존: 동일월 2건의 미납 건수로 측정</span><span>개선: 세대 기준 1건으로 측정</span></div></div>
 <div class="rf-view"><div class="rf-img on"><img alt="ASIS 테이블" src="img/n981_29793.png" style="left:20px;top:-36px;width:1360px;height:176px"/></div><div class="rf-img"><img alt="TOBE 테이블" src="img/n977_29074.png" style="left:0;top:0;width:1400px;height:380px"/></div>
 <div class="rf-spot"></div><div class="rf-cnt"><b></b></div></div></div></div>
-<button class="tl-re absolute top-[1846px]" style="top:1846px" type="button"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-width="1.6" viewbox="0 0 16 16" width="14"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3.6H9.9"></path></svg>다시 보기</button>
-<nav class="pj" aria-label="다른 프로젝트" style="top:16209px"><div class="pj-h">다른 프로젝트</div><ul class="pj-list"><li><a href="../popular-keyword-redesign/index.html"><div><p class="pj-t">인기 검색어 개편</p><p class="pj-d">사용자가 검색한 트렌드가 보이도록 인기 검색어를 개편해, 검색 결과로의 전환율이 +103.58% 늘었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li><li><a href="../menu-recommendation/index.html"><div><p class="pj-t">메뉴 추천 모듈</p><p class="pj-d">무엇을 먹을지 정하지 못한 탐색형 사용자에게 음식 이미지로 메뉴를 추천해, 검색 홈 방문율이 +5.44% 늘었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li><li><div class="cur" aria-current="page"><div><p class="pj-t">갱신월 청구 내역 개선</p><p class="pj-d">계약 기준으로 관리되던 PMS 구조에 PM의 운영 관점인 세대 기준을 반영해, PM은 더이상 데이터 보정 단계를 거치지 않아도 되었습니다.</p></div><span class="pj-now">지금 보고 있는 프로젝트</span></div></li><li><a href="../kasa-e-securities/index.html"><div><p class="pj-t">카사 전자증권 전환</p><p class="pj-d">금융 정책에 따라 실물증권 운영 중심의 서비스에서 전자증권 운영 서비스로 전환</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li></ul></nav>
+<button class="tl-re absolute top-[1846px]" style="top:1846px" type="button"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-width="1.6" viewbox="0 0 16 16" width="14"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3.6H9.9"></path></svg>다시 보기</button><nav class="pj" aria-label="다른 프로젝트" style="top:16209px"><div class="pj-h">다른 프로젝트</div><ul class="pj-list"><li><a href="../popular-keyword-redesign/index.html"><div><p class="pj-t">인기 검색어 개편</p><p class="pj-d">사용자가 검색한 트렌드가 보이도록 인기 검색어를 개편해, 검색 결과로의 전환율이 +103.58% 늘었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li><li><a href="../menu-recommendation/index.html"><div><p class="pj-t">메뉴 추천 모듈</p><p class="pj-d">무엇을 먹을지 정하지 못한 탐색형 사용자에게 음식 이미지로 메뉴를 추천해, 검색 홈 방문율이 +5.44% 늘었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li><li><div class="cur" aria-current="page"><div><p class="pj-t">갱신월 청구 내역 개선</p><p class="pj-d">계약 기준으로 관리되던 PMS 구조에 PM의 운영 관점인 세대 기준을 반영해, PM은 더이상 데이터 보정 단계를 거치지 않아도 되었습니다.</p></div><span class="pj-now">지금 보고 있는 프로젝트</span></div></li><li><a href="../kasa-e-securities/index.html"><div><p class="pj-t">카사 전자증권 전환</p><p class="pj-d">금융 정책에 따라 실물증권 운영 중심의 서비스에서 전자증권 운영 서비스로 전환</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li></ul></nav>
 </div>
 <script>
 {
