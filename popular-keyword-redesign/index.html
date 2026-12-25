@@ -230,6 +230,7 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 
 
 
+
 <script id="snapkit">/* 반응형: 768px ~ 1440px 사이에서 1440px 레이아웃을 비율대로 축소 (768px 미만은 가로 스크롤, 1440px 초과는 가운데 정렬) */
 (function(){
   const MIN=768,MAX=1440;
@@ -403,6 +404,8 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 #progNav .lb:hover{z-index:3}
 #progNav .lb:focus-visible{outline:2px solid #2772e2;outline-offset:2px;border-radius:2px}`;
   document.head.appendChild(s);
+  const PROG_NAV=false; // 상단 진행 바 (true로 바꾸면 다시 표시)
+  if(!PROG_NAV)return;
   document.addEventListener('DOMContentLoaded',()=>{
     const secs=[...document.querySelectorAll('#page .sec')].filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'));
     if(!secs.length)return;
