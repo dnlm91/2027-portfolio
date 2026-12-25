@@ -192,7 +192,9 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 .im-pt>div{display:flex;flex-direction:column;gap:8px}
 .im-k{margin:0;font:600 20px/1.5 var(--pre);color:#1a1a1a}
 .im-v{margin:0;display:flex;gap:8px;font:600 24px/1.5 var(--pre);white-space:nowrap}
-.im-v .g{color:#a2abb9}.im-v .p{color:#fa0050}
+.im-v.sw span{transition:color .6s ease}.im-v.sw span:first-child{color:#fa0050}.im-v.sw span:last-child{color:#a2abb9}
+.im-v.sw.done span:first-child{color:#a2abb9}.im-v.sw.done span:last-child{color:#fa0050}
+@media (prefers-reduced-motion:reduce){.im-v.sw span{transition:none}}
 .im-d{margin:0;font:400 18px/1.6 var(--inter);color:#333}
 .im-stage{position:sticky;top:max(150px,calc(50vh / var(--z,1) - var(--h) / 2 + 30px))}
 #rkStage{--h:330px}#dsStage{--h:600px}
@@ -857,11 +859,11 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
   <circle cx="50" cy="50" r="3" fill="#FA0050"/>
 </svg>
 <div class="a im-pt" style="left:730px;top:7313px;width:585px">
-  <div><p class="im-k">갱신 주기</p><p class="im-v"><span class="g">24시간에서</span><span class="p">1시간으로 단축</span></p></div>
+  <div><p class="im-k">갱신 주기</p><p class="im-v sw" data-delay="3100"><span>24시간에서</span><span>1시간으로 단축</span></p></div>
   <p class="im-d">프로젝트 진행 기간 중 최대로 단축 가능한 1시간 단위로 조정하여,<br>하룻동안 랭킹에 키워드 변화가 발생하도록 개선했습니다.</p>
 </div>
 <div class="a im-pt" style="left:730px;top:7543px;width:598px">
-  <div><p class="im-k">데이터 수집 범위</p><p class="im-v"><span class="p">사용자 이용 지역에서</span><span class="g">전국 검색 키워드</span></p></div>
+  <div><p class="im-k">데이터 수집 범위</p><p class="im-v sw" data-delay="2800"><span>사용자 이용 지역에서</span><span>전국 검색 키워드</span></p></div>
   <p class="im-d">등록된 음식점 수가 적은 지역에서는 검색량도 낮게 발생합니다. 어느 지역의 이용자에게도 인기 검색어를 안내할 수 있도록, 데이터 수집 기준을 전국으로 넓혔습니다.</p>
 </div>
 
@@ -979,6 +981,15 @@ new IntersectionObserver(function(e){vis=e[0].isIntersecting;clearTimeout(timer)
 <nav class="pj" aria-label="다른 프로젝트" style="top:14734px"><div class="pj-h">다른 프로젝트</div><ul class="pj-list"><li><div class="cur" aria-current="page"><div><p class="pj-t">인기 검색어 개편</p><p class="pj-d">사용자가 검색한 트렌드가 보이도록 인기 검색어를 개편해, 검색 결과로의 전환율이 +103.58% 늘었습니다.</p></div><span class="pj-now">지금 보고 있는 프로젝트</span></div></li><li><a href="../menu-recommendation/index.html"><div><p class="pj-t">메뉴 추천 모듈</p><p class="pj-d">무엇을 먹을지 정하지 못한 탐색형 사용자에게 음식 이미지로 메뉴를 추천해, 검색 홈 방문율이 +5.44% 늘었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li><li><a href="../renewal-billing/index.html"><div><p class="pj-t">갱신월 청구 내역 개선</p><p class="pj-d">계약 기준으로 관리되던 PMS 구조에 PM의 운영 관점인 세대 기준을 반영해, PM은 더이상 데이터 보정 단계를 거치지 않아도 되었습니다.</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li><li><a href="../kasa-e-securities/index.html"><div><p class="pj-t">카사 전자증권 전환</p><p class="pj-d">금융 정책에 따라 실물증권 운영 중심의 서비스에서 전자증권 운영 서비스로 전환</p></div><span class="pj-go">프로젝트 보기<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a></li></ul></nav>
 </div>
 <script>
+{
+  // 데이터 기준 조정: 원 애니메이션이 끝나는 시점에 강조색이 앞 문구 → 뒤 문구로 한 번만 전환
+  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('.im-v.sw').forEach(el=>{
+    if(rm||!('IntersectionObserver' in window)){el.classList.add('done');return;}
+    const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();setTimeout(()=>el.classList.add('done'),+el.dataset.delay);}},{threshold:.6});
+    io.observe(el);
+  });
+}
 {
   // 개선 작업: 랭킹 순위 지정 / 디자인 — 스크롤 한 번에 정보 하나씩 교체
   function stepper(trackId,stageId,extra){
