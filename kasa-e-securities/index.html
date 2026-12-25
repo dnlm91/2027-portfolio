@@ -58,6 +58,7 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
 
 
 
+
 <script id="snapkit">/* 반응형: 768px ~ 1440px 사이에서 1440px 레이아웃을 비율대로 축소 (768px 미만은 가로 스크롤, 1440px 초과는 가운데 정렬) */
 (function(){
   const MIN=768,MAX=1440;
@@ -128,7 +129,7 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
   // 섹션 제목 위치(고정 제목 바와 같은 높이)에 멈춤 지점
   const LINE=32;
   function secStops(){
-    return [...document.querySelectorAll('#page .sec, #page nav.pj')]
+    return [...document.querySelectorAll('#page .sec, #page nav.pj, #page .stop')]
       .filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'))
       .map(el=>Math.round(el.getBoundingClientRect().top+scrollY-LINE*PZ()));
   }
@@ -255,8 +256,10 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
         it.b.classList.toggle('end',end);it.b.style.left=(end?xs[i]-sw+1:xs[i])+'px';
         it.b.classList.toggle('cut',!end&&sw>nx-xs[i]-14);});
       ticks.forEach(t=>t.remove());ticks=[];
-      (window.SnapKit&&SnapKit.items||[]).forEach(tr=>{for(let k=0;k<tr.n;k++){
-        const x=xOf(tr.at(k));if(items.some(it=>Math.abs(xOf(it.y)-x)<8))continue;
+      const ys=[];(window.SnapKit&&SnapKit.items||[]).forEach(tr=>{for(let k=0;k<tr.n;k++)ys.push(tr.at(k));});
+      document.querySelectorAll('#page .stop').forEach(el=>ys.push(stop(el)));
+      ys.forEach(y=>{{
+        const x=xOf(y);if(items.some(it=>Math.abs(xOf(it.y)-x)<8))return;
         const m=document.createElement('i');m.className='mt';m.style.left=x+'px';nav.appendChild(m);ticks.push(m);}});
       upd();
     }
