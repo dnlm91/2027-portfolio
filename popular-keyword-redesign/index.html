@@ -229,6 +229,7 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 
 
 
+
 <script id="snapkit">/* 반응형: 768px ~ 1440px 사이에서 1440px 레이아웃을 비율대로 축소 (768px 미만은 가로 스크롤, 1440px 초과는 가운데 정렬) */
 (function(){
   const MIN=768,MAX=1440;
@@ -298,6 +299,7 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
 
   // 섹션 제목 위치(고정 제목 바와 같은 높이)에 멈춤 지점
   const LINE=32;
+  const SECTION_MAGNET=false; // 섹션 제목 자석 멈춤 (true로 바꾸면 다시 켜짐)
   function secStops(){
     return [...document.querySelectorAll('#page .sec, #page nav.pj, #page .stop')]
       .filter(el=>!el.closest('.pin-stage,.rf-stage,#probStage,#rankStage'))
@@ -323,7 +325,7 @@ td{font:16px/1.8 var(--sd);color:#1a1a1a;padding:14px 0 13px}
     }
     // 2) 구간 밖: 이번 이동이 섹션 제목이나 고정 구간 입구를 지나가면 그 자리에서 멈춤
     let best=null;
-    const stops=secStops().map(p=>({b:p,t:p}));
+    const stops=(SECTION_MAGNET?secStops():[]).map(p=>({b:p,t:p}));
     items.forEach(it=>stops.push(down?{b:it.start(),t:it.at(0)}:{b:it.end(),t:it.at(it.n-1)}));
     for(const st of stops){
       if(down&&y<st.b-1&&y+delta>=st.b-1&&(!best||st.b<best.b))best=st;
