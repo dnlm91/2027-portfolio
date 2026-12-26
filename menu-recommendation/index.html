@@ -226,10 +226,13 @@ body{margin:0;min-width:1440px;-webkit-font-smoothing:antialiased;word-break:kee
   }
   window.SnapKit={add,refresh:tick,items};
   css();
+  const MAGNET=false; // 스크롤 가로채기(섹션·단계 자석). true로 바꾸면 다시 켜짐
+  if(MAGNET){
   addEventListener('wheel',onWheel,{passive:false});
   addEventListener('keydown',onKey);
   addEventListener('touchstart',onTouchStart,{passive:true});
   addEventListener('touchmove',onTouchMove,{passive:false});
+  }
   document.addEventListener('DOMContentLoaded',()=>{
     hud=document.createElement('nav');hud.id='snapHud';hud.setAttribute('aria-label','이 구간의 단계');document.body.appendChild(hud);
     addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
